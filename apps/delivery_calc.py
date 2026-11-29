@@ -39,11 +39,9 @@ def run():
                 return load_data_safe(query)
 
             # <-- ИЗМЕНЕНИЕ (шаг 1): расчёт вынесен в функцию.
-            # Возвращает таблицу результатов для склада отправления
-            # или None, если тарифов не нашлось.
             def calculate_from(start_point, cargo_data, selected_forwarders, client_name):
                 results = []
-                
+
                 for point in cargo_data.keys():
                     cargo = cargo_data[point]
                     weight = cargo["weight"]
@@ -103,14 +101,21 @@ def run():
                             "Фактический вес (кг)": weight,
                             "Объём (м³)": volume,
                             "Платный вес (кг)": round(chargeable_weight, 2),
-                            "Тариф за кг (руб c НДС)": round (price_per_kilo * 1.22, 2),
-                            "Мин. цена (руб с НДС)": round (min_delivery_price * 1.22 ,2), 
+                            "Тариф за кг (руб c НДС)": round(price_per_kilo * 1.22, 2),
+                            "Мин. цена (руб с НДС)": round(min_delivery_price * 1.22, 2),
                             "Тип цены": price_type,
                             "Доп. расходы": extra_flag,
-                            "Стоимость (руб с НДС)": round(cost * 1.22, 2) # НДС
+                            "Стоимость (руб с НДС)": round(cost * 1.22, 2)
                         })
 
                 return pd.DataFrame(results) if results else None
+
+            # <-- НОВОЕ: константы и функции форматирования
+            EXTRA_NOTE = "⚠️ Есть доп. расходы: 19520 руб с НДС за 1 рейс"
+            YELLOW_BG = "background-color: #FFF3B0"
+
+            def has_extra(flag_value):
+                return str(flag_value).startswith("Да")
 
             # --- ШАГ 1: ВЫБОР РЕЖИМА ВВОДА ---
             st.subheader("📥 Выбор режима ввода параметров груза")
@@ -170,13 +175,12 @@ def run():
                                     excel_loaded = True
                                     client_name = df_upload["Клиент"].iloc[0]
                                     st.success(f"✅ Загружено {len(selected_points)} точек из Excel.")
-                                    st.dataframe(df_upload[["Клиент", "Точка доставки", "Фактический вес (кг)", "Объём (м³)"]], use_container_width=True)  # <-- поправлена обрезанная строка
+                                    st.dataframe(df_upload[["Клиент", "Точка доставки", "Фактический вес (кг)", "Объём (м³)"]], use_container_width=True)
 
                     except Exception as e:
                         st.error(f"Ошибка чтения Excel: {e}")
 
-
-                        # --- ШАГ 3: ЛОГИКА РУЧНОГО ВВОДА ---
+            # --- ШАГ 3: ЛОГИКА РУЧНОГО ВВОДА ---
             if not excel_loaded:
                 if input_mode == "Загрузить из Excel" and not uploaded_file:
                     st.info("Загрузите файл Excel или переключитесь на ручной ввод.")
@@ -220,11 +224,7 @@ def run():
 
                         st.success(f"Выбрано точек: {len(selected_points)}")
 
-                        # <-- ИЗМЕНЕНИЕ: хранилище грузовых мест.
-                        # places — словарь: точка -> список мест.
-                        # Каждое место: вес (кг) и габариты в см (длина, ширина, высота).
-                        # id нужен для стабильных ключей виджетов, чтобы при
-                        # удалении/добавлении мест не подтягивались старые значения.
+                        # хранилище грузовых мест
                         if "place_seq" not in st.session_state:
                             st.session_state.place_seq = 0
                         if "places" not in st.session_state:
@@ -234,14 +234,12 @@ def run():
                             st.session_state.place_seq += 1
                             return {
                                 "id": st.session_state.place_seq,
-                                "weight": 50.0,   # кг
-                                "l": 50.0,        # см
-                                "w": 40.0,        # см
-                                "h": 30.0,        # см
+                                "weight": 50.0,
+                                "l": 50.0,
+                                "w": 40.0,
+                                "h": 30.0,
                             }
 
-                        # Каждой выбранной точке — по одному месту по умолчанию.
-                        # Точки, снятые с выбора, чистим из хранилища.
                         for point in selected_points:
                             if point not in st.session_state.places:
                                 st.session_state.places[point] = [new_place()]
@@ -283,14 +281,12 @@ def run():
                                         format="%.1f", key=f"pl{cid}_h"
                                     )
                                 with col_del:
-                                    st.write("")  # выравнивание кнопки по строке
+                                    st.write("")
                                     if len(places) > 1 and st.button("✖", key=f"pl{cid}_del",
                                                                      help="Удалить это место"):
                                         places.remove(pl)
                                         st.rerun()
 
-                                # сохраняем значения в хранилище и считаем объём места:
-                                # см³ делим на 1 000 000, получаем м³
                                 pl.update({"weight": pw, "l": pl_len, "w": pwid, "h": ph})
                                 place_volume = (pl_len * pwid * ph) / 1_000_000.0
 
@@ -311,8 +307,6 @@ def run():
                                 f"(мест: {len(places)})"
                             )
 
-                            # <-- дальше по коду всё как раньше: в cargo_data
-                            # кладём УЖЕ посчитанные суммарные вес и объём
                             cargo_data[point] = {
                                 "weight": total_weight,
                                 "volume": total_volume,
@@ -366,8 +360,6 @@ def run():
             if not cargo_data:
                 st.stop()
 
-
-
             # --- ШАГ 4: ВЫБОР ЭКСПЕДИТОРОВ ---
             df_forwarders = load_data("SELECT forwarder_id, forwarder_name FROM forwarders ORDER BY forwarder_name")
             if df_forwarders.empty:
@@ -381,9 +373,7 @@ def run():
                 st.stop()
             st.success(f"Выбраны экспедиторы: {', '.join(selected_forwarders)}")
 
-            # <-- ИЗМЕНЕНИЕ (шаг 2): хранилище расчётов.
-            # calc_warehouses — список складов, по которым считали;
-            # calc_results — свежие таблицы по каждому из них.
+            # хранилище расчётов
             if "calc_warehouses" not in st.session_state:
                 st.session_state.calc_warehouses = []
             if "calc_results" not in st.session_state:
@@ -399,16 +389,10 @@ def run():
             selected_start_point = st.selectbox("5. Склад отправления:", start_options, index=0)
             st.info(f"Склад: **{selected_start_point}**")
 
-            # <-- ИЗМЕНЕНИЕ (шаг 2): уже посчитанные склады показываем подписью,
-            # чтобы было видно, что войдёт в пересчёт.
             if st.session_state.calc_warehouses:
                 st.caption(f"Уже рассчитано из: **{', '.join(st.session_state.calc_warehouses)}**")
 
             # --- ШАГ 6: КНОПКА РАСЧЁТА ---
-            # <-- ИЗМЕНЕНИЕ (шаги 2 и 3): кнопка добавляет склад в список
-            # (или просто пересчитывает его повторно) и заново считает
-            # ВСЕ склады из списка — включая любые точки, добавленные
-            # после прошлого расчёта. None больше не возникает.
             if st.button("🧮 Рассчитать стоимость доставки"):
                 with st.spinner("Считаем тарифы..."):
                     if selected_start_point not in st.session_state.calc_warehouses:
@@ -419,78 +403,94 @@ def run():
                             wh, cargo_data, selected_forwarders, client_name
                         )
 
-            # <-- ИЗМЕНЕНИЕ (шаг 2): таблицы рисуются из session_state,
-            # поэтому не исчезают при перерисовке страницы.
+            # <-- ИЗМЕНЕНИЕ: вывод результатов с жёлтой подсветкой и column_config
             if st.session_state.calc_results:
                 st.subheader("📄 Результаты расчёта")
+                st.caption("🟡 Жёлтым выделены стоимости вариантов с дополнительными расходами.")
+
                 for wh, df_wh in st.session_state.calc_results.items():
                     if df_wh is None:
                         st.warning(f"Из «{wh}» не найдено подходящих тарифов.")
                         continue
 
+                    mask_yellow = df_wh["Доп. расходы"].astype(str).str.startswith("Да")
+                    styler_wh = df_wh.style.map(
+                        lambda _: YELLOW_BG,
+                        subset=pd.IndexSlice[mask_yellow, ["Стоимость (руб с НДС)"]],
+                    )
+
                     with st.expander(f"Склад: «{wh}» — {len(df_wh)} вариантов", expanded=True):
-                        st.dataframe(df_wh, use_container_width=True)
+                        st.dataframe(styler_wh, use_container_width=True, column_config={
+                            "Платный вес (кг)": st.column_config.NumberColumn(format="%.2f"),
+                            "Тариф за кг (руб c НДС)": st.column_config.NumberColumn(format="%.2f"),
+                            "Мин. цена (руб с НДС)": st.column_config.NumberColumn(format="%.2f"),
+                            "Стоимость (руб с НДС)": st.column_config.NumberColumn(format="%.2f"),
+                        })
 
                         st.markdown(f"**Лучшие варианты по точкам (из {wh}):**")
                         best_rows = df_wh.loc[
                             df_wh.groupby("Точка доставки")["Стоимость (руб с НДС)"].idxmin()
                         ]
-                        st.dataframe(best_rows[[
+                        best_show = best_rows[[
                             "Склад отправления", "Точка доставки", "Экспедитор",
                             "Платный вес (кг)", "Тип цены", "Доп. расходы", "Стоимость (руб с НДС)"
-                        ]], use_container_width=True)
-
-            # --- ШАГ 7 (бывший): ОТДЕЛЬНЫЙ БЛОК «ВТОРОЙ СКЛАД» УДАЛЁН.
-            # Новый склад добавляется той же кнопкой: выбираете склад
-            # в селектбоксе из шага 5 и жмёте «Рассчитать» — список
-            # calc_warehouses пополняется, пересчёт идёт по всем.
+                        ]]
+                        mask_best = best_show["Доп. расходы"].astype(str).str.startswith("Да")
+                        styler_best = best_show.style.map(
+                            lambda _: YELLOW_BG,
+                            subset=pd.IndexSlice[mask_best, ["Стоимость (руб с НДС)"]],
+                        )
+                        st.dataframe(styler_best, use_container_width=True, column_config={
+                            "Платный вес (кг)": st.column_config.NumberColumn(format="%.2f"),
+                            "Стоимость (руб с НДС)": st.column_config.NumberColumn(format="%.2f"),
+                        })
 
             # --- ШАГ 8: ИТОГОВОЕ СРАВНЕНИЕ ВСЕХ СКЛАДОВ ---
             calculated_dfs = {wh: df for wh, df in st.session_state.calc_results.items() if df is not None}
 
-            # <-- НОВОЕ: определяем, где встречаются доп. расходы
-            def has_extra(flag_value):
-                return str(flag_value).startswith("Да")
-
-            extra_in_any = any(
-                df_wh["Доп. расходы"].apply(has_extra).any()
-                for df_wh in calculated_dfs.values()
-            )
-
             if len(calculated_dfs) >= 2:
                 st.divider()
                 st.subheader("📊 Сравнение по точкам отправления")
+                st.caption("🟡 Жёлтым выделены цены с дополнительными расходами. ⚠️ — в колонке экспедитора и примечании.")
 
                 df_all = pd.concat(list(calculated_dfs.values()), ignore_index=True)
                 warehouses = list(calculated_dfs.keys())
                 all_points = df_all["Точка доставки"].unique()
 
                 comparison_rows = []
+                row_flags = []  # для каждой строки — словарь {колонка цены: есть доп. расходы}
+
                 for point in all_points:
                     row_data = {"Точка доставки": point}
                     prices = []
                     extra_flags = []
+                    point_flags = {}
 
                     for wh in warehouses:
                         df_wh = calculated_dfs[wh]
                         df_point = df_wh[df_wh["Точка доставки"] == point]
+                        price_col = f"{wh} — цена (руб с НДС)"
 
                         if df_point.empty:
                             row_data[f"{wh} — лучший экспедитор"] = "—"
-                            row_data[f"{wh} — цена (руб с НДС)"] = "—"
+                            row_data[price_col] = "—"
                             continue
 
                         best = df_point.loc[df_point["Стоимость (руб с НДС)"].idxmin()]
-                        # <-- НОВОЕ: пометка ⚠️ у экспедитора, если у лучшего варианта есть доп. расходы
+
+                        # ⚠️ только в текстовой колонке экспедитора
                         fwd_label = best["Экспедитор"]
                         if has_extra(best["Доп. расходы"]):
                             fwd_label = f"{fwd_label} ⚠️"
                             extra_flags.append(True)
+                            point_flags[price_col] = True
                         else:
                             extra_flags.append(False)
+                            point_flags[price_col] = False
 
                         row_data[f"{wh} — лучший экспедитор"] = fwd_label
-                        row_data[f"{wh} — цена (руб с НДС)"] = round(best["Стоимость (руб с НДС)"], 2)
+                        # цена — чистое число: его красит Styler и форматирует column_config
+                        row_data[price_col] = round(best["Стоимость (руб с НДС)"], 2)
                         prices.append(best["Стоимость (руб с НДС)"])
 
                     if len(prices) >= 2:
@@ -502,13 +502,26 @@ def run():
                     else:
                         continue
 
-                    # <-- НОВОЕ: примечание по точке
-                    row_data["Примечание"] = "⚠️ Есть доп. расходы" if any(extra_flags) else ""
+                    row_data["Примечание"] = EXTRA_NOTE if any(extra_flags) else ""
                     comparison_rows.append(row_data)
+                    row_flags.append(point_flags)
 
                 df_comparison = pd.DataFrame(comparison_rows)
-                st.caption("Сравнение лучших вариантов (самый дешёвый экспедитор по каждому складу):")
-                st.dataframe(df_comparison, use_container_width=True)
+
+                price_cols = [c for c in df_comparison.columns if "цена (руб с НДС)" in c]
+                col_config_cmp = {c: st.column_config.NumberColumn(format="%.2f") for c in price_cols}
+                col_config_cmp["Разница (руб)"] = st.column_config.NumberColumn(format="%.2f")
+
+                # жёлтые ячейки цен: маска по каждой колонке цены отдельно
+                styler_cmp = df_comparison.style
+                for col in price_cols:
+                    mask = [pf.get(col, False) for pf in row_flags]
+                    styler_cmp = styler_cmp.map(
+                        lambda _: YELLOW_BG,
+                        subset=pd.IndexSlice[mask, [col]],
+                    )
+
+                st.dataframe(styler_cmp, use_container_width=True, column_config=col_config_cmp)
 
                 # Итог: суммарная стоимость по всем точкам для каждого склада
                 st.subheader("💰 Итог: суммарная стоимость по всем точкам")
@@ -520,22 +533,31 @@ def run():
                     totals.append({
                         "Склад отправления": wh,
                         "Итоговая стоимость (руб с НДС)": round(best_total["Стоимость (руб с НДС)"].sum(), 2),
-                        # <-- НОВОЕ: пометка, если по этому складу хотя бы у одной точки есть доп. расходы
-                        "Примечание": "⚠️ Есть доп. расходы" if best_total["Доп. расходы"].apply(has_extra).any() else "",
+                        "Примечание": EXTRA_NOTE if best_total["Доп. расходы"].apply(has_extra).any() else "",
                     })
 
                 df_totals = pd.DataFrame(totals).sort_values("Итоговая стоимость (руб с НДС)")
-                st.dataframe(df_totals, use_container_width=True)
+
+                styler_tot = df_totals.style.map(
+                    lambda _: YELLOW_BG,
+                    subset=pd.IndexSlice[
+                        df_totals["Примечание"] != "",
+                        ["Итоговая стоимость (руб с НДС)"]
+                    ],
+                )
+                st.dataframe(styler_tot, use_container_width=True, column_config={
+                    "Итоговая стоимость (руб с НДС)": st.column_config.NumberColumn(format="%.2f"),
+                })
 
                 cheapest_total = df_totals.iloc[0]
+                final_sum = f"{cheapest_total['Итоговая стоимость (руб с НДС)']:,.2f}".replace(",", " ").replace(".", ",")
                 st.success(
                     f"✅ Выгоднее отправлять из «{cheapest_total['Склад отправления']}» — "
-                    f"итого {cheapest_total['Итоговая стоимость (руб с НДС)']} руб."
+                    f"итого {final_sum} руб. с НДС."
                 )
 
-                # <-- НОВОЕ: общее примечание в самом конце
-                if extra_in_any:
+                if any(any(pf.values()) for pf in row_flags):
                     st.warning(
                         "⚠️ Не забудьте учесть дополнительные расходы: "
-                        "19520 руб с НДС за 1 рейс (см. пометки ⚠️ в таблицах выше)."
+                        "19520 руб с НДС за 1 рейс (жёлтые ячейки в таблицах выше)."
                     )
