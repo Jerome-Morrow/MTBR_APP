@@ -93,7 +93,7 @@ def run():
                         cost = max(min_delivery_price, calculated_cost)
 
                         price_type = "По весу" if calculated_cost >= min_delivery_price else "Минимальная"
-                        extra_flag = "Да, 16000 р. б.НДС за 1 рейс" if additional_payment > 0 else "Нет"
+                        extra_flag = "Да, 19520 руб с НДС за 1 рейс" if additional_payment > 0 else "Нет"
 
                         results.append({
                             "Клиент": current_client,
@@ -324,6 +324,47 @@ def run():
                         st.error(f"Ошибка на этапе ручного ввода: {e}")
                         st.stop()
 
+            # --- БЛОК: ПРОВЕРКА И СВОДКА ТОЧЕК ДОСТАВКИ ---
+            st.write("---")
+            st.subheader("📋 Параметры груза (Сводка и проверка)")
+
+            df_all_points = load_data_safe("SELECT DISTINCT customer_delivery_point FROM customers_points;")
+            valid_points_set = set(df_all_points["customer_delivery_point"].tolist())
+
+            accepted_points = []
+            rejected_points = []
+
+            for point, data in cargo_data.items():
+                weight = data["weight"]
+                volume = data["volume"]
+
+                if point in valid_points_set:
+                    accepted_points.append(point)
+                else:
+                    rejected_points.append((point, weight, volume, "Точка не найдена в базе"))
+
+            if accepted_points:
+                st.success(f"✅ Принято для расчёта: {len(accepted_points)} точек.")
+                for p in accepted_points:
+                    data = cargo_data[p]
+                    places_text = f", мест: {data['places']}" if data.get("places") else ""
+                    st.write(f"  • {p}: {data['weight']} кг, {data['volume']:.3f} м³{places_text}")
+            else:
+                st.warning("⚠️ Нет ни одной валидной точки доставки для расчёта!")
+
+            if rejected_points:
+                st.error(f"❌ Обнаружены ошибки: {len(rejected_points)} точек не найдены в базе.")
+
+                for point, w, v, reason in rejected_points:
+                    st.markdown(
+                        f"  • <span style='color: red; font-weight: bold;'>{point}</span>: "
+                        f"{w} кг, {v} м³ — {reason}",
+                        unsafe_allow_html=True
+                    )
+                    del cargo_data[point]
+
+            if not cargo_data:
+                st.stop()
 
 
 
@@ -496,5 +537,5 @@ def run():
                 if extra_in_any:
                     st.warning(
                         "⚠️ Не забудьте учесть дополнительные расходы: "
-                        "16000 руб. без НДС за 1 рейс (см. пометки ⚠️ в таблицах выше)."
+                        "19520 руб с НДС за 1 рейс (см. пометки ⚠️ в таблицах выше)."
                     )
