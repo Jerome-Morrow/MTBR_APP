@@ -52,9 +52,8 @@ with col_txt:
     st.subheader("Выберите инструмент для работы")
 
 
-
-# 5 колонок: [отступ, кнопка 1, кнопка 2, кнопка 3, отступ]
-col1, col2, col3, col4, col5 = st.columns([1, 3, 3, 3, 1])
+# [отступ, кнопка 1, кнопка 2, кнопка 3, кнопка 4, отступ]
+col1, col2, col3, col4, col5, col6 = st.columns([1, 2, 2, 2, 2, 1])
 
 with col2:
     if st.button("🔢 Калькулятор доставки", key="btn_calc", use_container_width=True):
@@ -69,7 +68,16 @@ with col3:
 with col4:
     if st.button("🧾 Генерация заказ-нарядов WB", key="btn_order_pdf", use_container_width=True):
         st.session_state["app"] = "order_pdf"
-        st.rerun()        
+        st.rerun()
+
+with col5:
+    if st.button("🏷️ Разделение упаковки РЭП", key="btn_repack", use_container_width=True):
+        st.session_state["app"] = "marking_separation"
+        st.session_state.pop("inner_codes", None)
+        st.session_state.pop("scan_counter", None)
+        st.session_state.pop("notice", None)
+        st.session_state.pop("pack_code", None)
+        st.rerun()
 
 current_app = st.session_state.get("app")
 
@@ -82,6 +90,9 @@ elif current_app == "inventory_check":
     run()
 elif current_app == "order_pdf":
     from apps.order_pdf_generator import run
+    run()
+elif current_app == "marking_separation":
+    from apps.marking_separation import run
     run()
 else:
     st.info("Нажмите на кнопку, чтобы запустить приложение.")
