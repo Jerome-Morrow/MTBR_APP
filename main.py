@@ -71,7 +71,7 @@ with col4:
         st.rerun()
 
 with col5:
-    if st.button("🏷️ Разделение упаковки РЭП", key="btn_repack", use_container_width=True):
+    if st.button("✂️ Разделение упаковки РЭП", key="btn_repack", use_container_width=True):
         st.session_state["app"] = "marking_separation"
         st.session_state.pop("inner_codes", None)
         st.session_state.pop("scan_counter", None)

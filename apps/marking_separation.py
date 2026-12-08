@@ -21,7 +21,7 @@ def get_gtin(code):
 
 def run():
     # кнопка возврата на панель
-    if st.button("⬅️ Назад на панель"):
+    if st.button("⬅️ Назад "):
         st.session_state["app"] = None
         st.rerun()
 
@@ -38,7 +38,7 @@ def run():
     # ==================== РЕЖИМ 1: ФАЙЛЫ ====================
     if input_mode == "📁 Из файла":
         pack_file = st.file_uploader("Файл с кодом упаковки (txt) 📦", type="txt", key="pack")
-        inner_file = st.file_uploader("Файл с кодами вложений (txt) 🗃️", type="txt", key="inner")
+        inner_file = st.file_uploader("Файл с кодами вложений (txt) 🗃️🗃️🗃️🗃️🗃️", type="txt", key="inner")
 
         if pack_file:
             pack_lines = [l.strip() for l in pack_file.getvalue().decode("utf-8-sig").splitlines() if l.strip()]
