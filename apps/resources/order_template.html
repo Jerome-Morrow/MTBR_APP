@@ -217,7 +217,8 @@
         <div style="margin-top: 15px; font-size: 12px; line-height: 1.4;">
             <div>Стоимость работ, запасных частей и расходных материалов по настоящему заказ-наряду составляет (руб.):</div>
             <div style="font-weight: bold; margin-top: 4px;">
-                {{ totals_vat.total_vat_words|capitalize }} в т.ч. НДС {{ '{:,.2f}'.format(totals_vat.vat or 0).replace(',', ' ').replace('.', ',') }} Руб
+                {{ totals_vat.total_vat_words|capitalize }}<br>
+                в т.ч. НДС {{ '{:,.2f}'.format(totals_vat.vat or 0).replace(',', ' ').replace('.', ',') }} Руб
             </div>
         </div>
 

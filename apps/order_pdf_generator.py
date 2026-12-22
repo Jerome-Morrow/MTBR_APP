@@ -37,7 +37,7 @@ def load_orders(excel_file) -> list:
     df = pd.read_excel(excel_file)
 
     # Пропускаем первые 8 строк (шапка отчёта и т.п.)
-    df = df.iloc[8:]
+    df = df.iloc[6:]
 
     # Удаляем полностью пустые столбцы
     df = df.dropna(axis=1, how='all')
